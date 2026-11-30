@@ -1,7 +1,7 @@
 ﻿# SCMCU IDE for VS Code（SC8 系列单片机）
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.9.10-orange.svg)](https://github.com/wanguyouy/SCMCU_IDE-VSCODE-Plugin/releases)
+[![Version](https://img.shields.io/badge/version-0.9.11-orange.svg)](https://github.com/wanguyouy/SCMCU_IDE-VSCODE-Plugin/releases)
 
 **仓库地址（国内建议走 Gitee）：**
 
@@ -383,10 +383,25 @@ npm run build:helper           # 或 python flash/build_helper.py
 > 测试夹具 `test/fixtures` 从官方 SCMCU_IDE 的 `mcu/{config,ini}` 拷入（SC8F052 / SC8F072 模板），
 > 来源与更新方式见 `test/fixtures/README.md`。
 
+## 常见问题（FAQ）
+
+### 命令面板里每条命令下面多一行英文，是重复注册吗？
+
+不是。那是**同一个条目里的两行文字**：第一行是本地化后的显示名，第二行是 `title.original`（英文原名）。
+VS Code 只在**界面语言不是英文**时这样显示（`isDefaultVariant()` 仅对 `en` / `en-*` 返回真），
+目的是让中文界面下也能按英文名找到命令，搜索英文同样命中。
+
+- 按一次 `↓`，高亮会**跨过**英文行直接到下一条命令 —— 可确认是「一个条目两行」；
+- 这不是设置项，无法关闭；`Ctrl+K Ctrl+S` 的快捷键列表里也会多出一列英文 Label（同一机制）；
+- 标题没有英文原名（未本地化）的命令不会出现第二行。
+
+功能完全不受影响：命令 ID 唯一、handler 只注册一次，点哪一行执行的都是同一条命令。
+
 ## 版本历史
 
 | 版本 | 要点 |
 |---|---|
+| **v0.9.11** | 中英双语本地化（`l10n`）：命令标题、设置项说明、webview、日志随 VS Code 显示语言切换 |
 | **v0.9.10** | 内置 Python 运行时（vsix 约 7 MB），装完即用，不需要系统 Python |
 | **v0.9.9** | 下载日志改为纯文字：`擦除中/完成`、`下载中/完成`、`校验中/完成` |
 | **v0.9.8** | 每步只留一行结果；运行中百分比移到底栏状态条；删掉「复刻 IDE」类字样 |
@@ -403,6 +418,16 @@ npm run build:helper           # 或 python flash/build_helper.py
 | **v0.6.x** | 可配置源码/头文件目录、错误跳转、CfgCRC/CfgSum 对齐、8 字符芯片名修复 |
 | **v0.3.x** | 芯片设置单例窗口、状态栏芯片切换与构建按钮 |
 | **v0.1.x** | 基础编译 + 硬件选项配置 + 编译器自动检测 |
+
+### v0.9.11 细节
+
+- 采纳社区 PR #3 的国际化骨架：`package.nls.json` / `package.nls.zh-cn.json`（30 个清单键）
+  + `l10n/bundle.l10n.json` / `l10n/bundle.l10n.zh-cn.json`（173 条运行时文案），
+  `src/` 全部 UI 文案改走 `vscode.l10n.t()`：179 处调用全部命中中文包，0 缺失。
+- `package.json` 补 `"l10n": "./l10n"`：缺这一项时 bundle 不会被加载，中文界面会静默退回英文。
+- 保留下载进度的 `@@P` 标记协议；`src/flash.ts` 增加 `progressLabels` 映射，
+  英文界面下状态栏显示 `Erasing / Programming / Verifying`。
+- 中文 README 仍是默认文档（含 VPP、`0x0089` 等实测协议细节），未采纳 PR 中把英文版设为默认的改写。
 
 ### v0.9.10 细节
 

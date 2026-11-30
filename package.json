@@ -2,7 +2,7 @@
   "name": "scmcu-vscode",
   "displayName": "%extension.displayName%",
   "description": "%extension.description%",
-  "version": "0.9.10",
+  "version": "0.9.11",
   "publisher": "local",
   "license": "MIT",
   "icon": "images/icon.png",
