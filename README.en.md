@@ -3,7 +3,7 @@
 **English** | [简体中文](README.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.9.11-orange.svg)](https://github.com/wanguyouy/SCMCU_IDE-VSCODE-Plugin/releases)
+[![Version](https://img.shields.io/badge/version-0.9.12-orange.svg)](https://github.com/wanguyouy/SCMCU_IDE-VSCODE-Plugin/releases)
 
 **Repository (Gitee mirror is faster inside mainland China):**
 
@@ -426,6 +426,7 @@ Nothing breaks: command IDs are unique, handlers register once, and clicking eit
 
 | Version | Highlights |
 |---|---|
+| **v0.9.12** | English docs `README.en.md` (1:1 with the Chinese edition) + English TL;DR at the top of `README.md`; corrected the `flashCount` description |
 | **v0.9.11** | Chinese/English localization (`l10n`): command titles, setting descriptions, webviews and logs follow the VS Code display language |
 | **v0.9.10** | Bundled Python runtime (vsix ~7 MB), works right after install, no system Python needed |
 | **v0.9.9** | Download log reduced to plain text: `erasing/done`, `programming/done`, `verifying/done` |
@@ -443,6 +444,20 @@ Nothing breaks: command IDs are unique, handlers register once, and clicking eit
 | **v0.6.x** | Configurable source/include dirs, error navigation, CfgCRC/CfgSum alignment, 8-character chip name fix |
 | **v0.3.x** | Singleton hardware-options window, status bar chip switch and build button |
 | **v0.1.x** | Basic build + hardware options + automatic compiler detection |
+
+### v0.9.12 details
+
+- Added `README.en.md`, structurally 1:1 with the Chinese edition (23 headings, every table section by section),
+  keeping the measured protocol details: the three VDD settings (5 V / 3.3 V / external supply), VPP generated
+  by the ICE6's internal charge pump with `VPPMODE=0x0089` in the `0x17` frame, the session frame sequence
+  `FC → 18 → 1B → 17 → 0C 02 10`, the Frida `WriteFile` capture method, and all ten pitfalls.
+- Added an **English TL;DR** at the top of the Chinese `README.md` (what it is / what you need / three steps):
+  the VS Code Marketplace renders only `README.md` and has no README localization, so that block is the only
+  part a non-Chinese reader sees in the extension store.
+- Corrected the stale `scmcu.flashCount` description: it is the **maximum offline programming count, `0` = unlimited
+  (default)**, not a number of chips (matches `default: 0` in `package.json` and `cfg.get('flashCount', 0)` in
+  `src/extension.ts`).
+- The vsix now ships both `README.md` and `README.en.md` (`!README.en.md` added to `.vscodeignore`).
 
 ### v0.9.11 details
 

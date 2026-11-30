@@ -3,7 +3,17 @@
 **简体中文** | [English](README.en.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.9.11-orange.svg)](https://github.com/wanguyouy/SCMCU_IDE-VSCODE-Plugin/releases)
+[![Version](https://img.shields.io/badge/version-0.9.12-orange.svg)](https://github.com/wanguyouy/SCMCU_IDE-VSCODE-Plugin/releases)
+
+> **English TL;DR** — Compile SC8F/SC8P MCU projects in VS Code with the SCMCU_IDE (XC8) toolchain, and
+> flash them through an official Writer programmer **or** a CMS-ICE6 emulator — without opening the IDE or
+> the Writer GUI. The generated `.scx` carries checksums identical to the official programmer. Python is
+> **not** required: the runtime ships inside the extension.
+>
+> Requirements: Windows + SCMCU_IDE installed. A `.scw` project is optional — plain sources work too.
+> Quick start: `SCMCU: Detect Compiler Automatically` → `SCMCU: Build (Generate .hex + .scx)` → `SCMCU: Build and Flash`.
+>
+> Full English documentation: **[README.en.md](README.en.md)**
 
 **仓库地址（国内建议走 Gitee）：**
 
@@ -403,6 +413,7 @@ VS Code 只在**界面语言不是英文**时这样显示（`isDefaultVariant()`
 
 | 版本 | 要点 |
 |---|---|
+| **v0.9.12** | 英文文档 `README.en.md`（与中文版 1:1）+ 中文 README 顶部英文 TL;DR；修正 `flashCount` 说明 |
 | **v0.9.11** | 中英双语本地化（`l10n`）：命令标题、设置项说明、webview、日志随 VS Code 显示语言切换 |
 | **v0.9.10** | 内置 Python 运行时（vsix 约 7 MB），装完即用，不需要系统 Python |
 | **v0.9.9** | 下载日志改为纯文字：`擦除中/完成`、`下载中/完成`、`校验中/完成` |
@@ -420,6 +431,18 @@ VS Code 只在**界面语言不是英文**时这样显示（`isDefaultVariant()`
 | **v0.6.x** | 可配置源码/头文件目录、错误跳转、CfgCRC/CfgSum 对齐、8 字符芯片名修复 |
 | **v0.3.x** | 芯片设置单例窗口、状态栏芯片切换与构建按钮 |
 | **v0.1.x** | 基础编译 + 硬件选项配置 + 编译器自动检测 |
+
+### v0.9.12 细节
+
+- 新增 `README.en.md`：与中文版**结构 1:1**（23 个标题、全部表格逐节对应），保留实测协议细节——
+  VDD 三档（5V / 3.3V / 外部电源）、VPP 由 ICE6 内部电荷泵产生且参数为 `0x17` 帧的 `VPPMODE=0x0089`、
+  会话帧序 `FC → 18 → 1B → 17 → 0C 02 10`、Frida hook `WriteFile` 抓包方法、10 条踩坑表。
+- 中文 README 顶部加 **English TL;DR**（五句话讲清「是什么 / 要什么 / 三步跑起来」）：
+  VS Code 扩展商店只渲染 `README.md`，没有多语言机制，这段是外国用户在商店里唯一能看懂的部分。
+- 修正 `scmcu.flashCount` 的陈旧说明：真实语义是**脱机烧写次数上限，`0` = 不限（默认）**，
+  不是「烧录片数，默认 1」（与 `package.json` 的 `default: 0`、`src/extension.ts` 的
+  `cfg.get('flashCount', 0)` 一致）。
+- vsix 内同时收录 `README.md` 与 `README.en.md`（`.vscodeignore` 加 `!README.en.md`）。
 
 ### v0.9.11 细节
 
