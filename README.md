@@ -1,5 +1,7 @@
 ﻿# SCMCU IDE for VS Code（SC8 系列单片机）
 
+**简体中文** | [English](README.en.md)
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.9.11-orange.svg)](https://github.com/wanguyouy/SCMCU_IDE-VSCODE-Plugin/releases)
 
@@ -223,7 +225,7 @@ N      = 该芯片的配置字数量（参与校验和的槽数）
 |---|---|
 | 入口 | `SCMCU: 一键编译下载` / `SCMCU: 只下载（不编译）`；底栏 `$(cloud-download)` / `$(zap)` |
 | `scmcu.writerPath` | Writer 安装目录；**留空自动扫描**（盘符根 / `Work` / `Program Files` / `gat/sheet/中微` 下含 `library`+`data` 的 `SCMCU_Writer*`） |
-| `scmcu.flashCount` | 烧录片数（WriterCount），默认 1 |
+| `scmcu.flashCount` | 脱机烧写次数上限（WriterCount），`0` = 不限（默认），正整数 = 该固件最多可烧次数（量产防超烧） |
 | 报错 | 编程器未连接 / 型号不支持 / 芯片库无此型号 / 文件解析失败，均有中文说明 |
 | 排障 | 助手 `--probe` 只验证链路（连接 → 芯片库 → `.scx` 解析），不烧录 |
 | 依赖 | x86 / .NET Framework 4.x（Win7+ 自带）；无 .NET SDK 时用 `npm run build:helper` 重编 |
@@ -308,7 +310,7 @@ V2.00.17 的完整下载会话逐段实现（Frida hook `WriteFile` 抓包 + 真
 | `scmcu.sourceFiles` | **脱离 .scw 模式可选**：源文件清单（相对工程根，顺序即编译顺序）；`[]` = 自动扫描（用「源文件管理」面板维护） |
 | `scmcu.noScwBehavior` | 找不到 `.scw` 时的行为：`prompt`（默认，右下角询问）/ `load`（直接加载）/ `skip`（不加载，可手动 `SCMCU: 启动`） |
 | `scmcu.writerPath` | SCMCU_Writer 安装目录（一键编译下载用）；留空自动扫描，见「一键编译下载」 |
-| `scmcu.flashCount` | 一键下载烧录片数（WriterCount），默认 `1` |
+| `scmcu.flashCount` | 脱机烧写次数上限（WriterCount），默认 `0` = 不限；正整数 = 该固件最多可烧次数。**不是「烧录片数」** |
 
 ## 错误跳转（Problem 面板）
 
