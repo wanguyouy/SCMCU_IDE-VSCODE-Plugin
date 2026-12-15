@@ -3,7 +3,7 @@
 **简体中文** | [English](README.en.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.9.12-orange.svg)](https://github.com/wanguyouy/SCMCU_IDE-VSCODE-Plugin/releases)
+[![Version](https://img.shields.io/badge/version-0.9.13-orange.svg)](https://github.com/wanguyouy/SCMCU_IDE-VSCODE-Plugin/releases)
 
 > **English TL;DR** — Compile SC8F/SC8P MCU projects in VS Code with the SCMCU_IDE (XC8) toolchain, and
 > flash them through an official Writer programmer **or** a CMS-ICE6 emulator — without opening the IDE or
@@ -50,7 +50,7 @@
 
 ## 使用
 
-1. 用 VS Code 打开包含 `.scw` 工程文件的文件夹
+1. 用 VS Code 打开工程目录或其上级目录。多个工程时，从列表选择本次要操作的 `.scw`。
 2. 首次使用执行 `SCMCU: 自动检测编译器`（或 `SCMCU: 配置编译器目录`）
 3. 执行 `SCMCU: 编译` —— 产物在 `build/` 下：
    - `<输出名>.hex`：Intel HEX 程序文件
@@ -58,6 +58,25 @@
 4. 改硬件选项（LVR 电压、WDT 等）→ `SCMCU: 芯片设置` → 选择 → 保存
 5. 芯片切换 → 点击状态栏芯片型号 → 选择
 6. 管理要编译的源文件 → 点击状态栏「源文件」或执行 `SCMCU: 源文件管理` → 添加 / 移除 / 上移下移（顺序即编译顺序，不可随意打乱）
+
+## 多工程工作区
+
+插件递归搜索所有工作区文件夹中的 `.scw`（含大写扩展名）。单个工程自动选中，多个工程按路径区分并记住上次选择。点击左侧状态栏工程名、执行「SCMCU: 切换工程」，或右键工程文件选择「设为当前工程」。打开源码不会改变当前工程。
+
+- 新建、删除、重命名工程会自动刷新，也可执行「SCMCU: 刷新工程列表」。通过 `scmcu.projectSearchExclude` 配置排除规则，默认跳过 `.git`、`.svn`、`node_modules` 和 `.scmcu`。
+- 编译和下载期间锁定选择。切换工程会关闭旧的芯片设置和源文件管理面板。当前工程丢失时请重新选择。整个工作区没有工程文件时，沿用无工程模式，多根工作区可选择源码目录。
+- 相对路径以当前 `.scw` 所在目录为准。芯片、配置字和源文件顺序由该文件管理。工具链与烧录器设置共享。
+- 执行「SCMCU: 打开当前工程配置」，编辑并保存为工程目录下的 `.scmcu/<工程名>.json`。例如 `app.scw` 对应 `.scmcu/app.json`。支持 JSON 补全和类型提示，省略的字段继承 VS Code 设置。
+
+```json
+{
+  "sourceDirs": ["src", "drivers"],
+  "includeDirs": ["inc", "drivers/include"],
+  "outputName": "app"
+}
+```
+
+默认输出到 `build/`。同目录有多个工程时，自动分到 `build/app/` 等子目录。独立配置中的 `buildDir` 可直接指定相对输出目录；请给各工程设置不同的输出路径。工程数量或输出设置变化后，请先重新编译再下载。
 
 ## 脱离 .scw 编译（无工程文件模式）
 
@@ -413,6 +432,7 @@ VS Code 只在**界面语言不是英文**时这样显示（`isDefaultVariant()`
 
 | 版本 | 要点 |
 |---|---|
+| **v0.9.13** | 递归查找 `.scw` + 多工程切换与独立配置；修复 Windows 64 位 HID 枚举，改进 CMS-ICE8 PRO 识别 |
 | **v0.9.12** | 英文文档 `README.en.md`（与中文版 1:1）+ 中文 README 顶部英文 TL;DR；修正 `flashCount` 说明 |
 | **v0.9.11** | 中英双语本地化（`l10n`）：命令标题、设置项说明、webview、日志随 VS Code 显示语言切换 |
 | **v0.9.10** | 内置 Python 运行时（vsix 约 7 MB），装完即用，不需要系统 Python |
@@ -431,6 +451,13 @@ VS Code 只在**界面语言不是英文**时这样显示（`isDefaultVariant()`
 | **v0.6.x** | 可配置源码/头文件目录、错误跳转、CfgCRC/CfgSum 对齐、8 字符芯片名修复 |
 | **v0.3.x** | 芯片设置单例窗口、状态栏芯片切换与构建按钮 |
 | **v0.1.x** | 基础编译 + 硬件选项配置 + 编译器自动检测 |
+
+### v0.9.13 细节
+
+- 新增**多工程工作区**：递归查找各工作区文件夹下的 `.scw`，可从状态栏或右键菜单切换，自动记住上次选择。
+- 支持 `.scmcu/<工程名>.json` 独立配置，同目录多工程默认分开输出编译产物。
+- 修复 64 位 Windows 下 HID 设备枚举句柄截断导致的 `HID device 0925:0283 not found`。
+- 根据 USB 产品描述区分共用 `0925:0283` 的 CMS-ICE6 和 CMS-ICE8 PRO。已实测 ICE8 PRO 设备识别，烧录待验证。
 
 ### v0.9.12 细节
 

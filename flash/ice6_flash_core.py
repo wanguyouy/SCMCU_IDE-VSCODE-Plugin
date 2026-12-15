@@ -58,6 +58,25 @@ class OVERLAPPED(ctypes.Structure):
 hid = ctypes.WinDLL('hid.dll')
 setup = ctypes.WinDLL('setupapi.dll', use_last_error=True)
 kernel32 = ctypes.WinDLL('kernel32.dll', use_last_error=True)
+
+## @brief HDEVINFO 为指针宽度，获取、枚举、读取详情和释放时必须保留完整句柄。
+setup.SetupDiGetClassDevsW.argtypes = [ctypes.POINTER(GUID), wintypes.LPCWSTR, wintypes.HWND, wintypes.DWORD]
+setup.SetupDiGetClassDevsW.restype = wintypes.HANDLE
+setup.SetupDiEnumDeviceInterfaces.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.POINTER(GUID),
+                                             wintypes.DWORD, ctypes.POINTER(SP_DEVICE_INTERFACE_DATA)]
+setup.SetupDiEnumDeviceInterfaces.restype = wintypes.BOOL
+setup.SetupDiGetDeviceInterfaceDetailW.argtypes = [wintypes.HANDLE, ctypes.POINTER(SP_DEVICE_INTERFACE_DATA),
+                                                 ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+                                                 ctypes.c_void_p]
+setup.SetupDiGetDeviceInterfaceDetailW.restype = wintypes.BOOL
+setup.SetupDiDestroyDeviceInfoList.argtypes = [wintypes.HANDLE]
+setup.SetupDiDestroyDeviceInfoList.restype = wintypes.BOOL
+hid.HidD_GetAttributes.argtypes = [wintypes.HANDLE, ctypes.POINTER(HIDD_ATTRIBUTES)]
+hid.HidD_GetAttributes.restype = ctypes.c_ubyte
+hid.HidD_GetPreparsedData.argtypes = [wintypes.HANDLE, ctypes.POINTER(ctypes.c_void_p)]
+hid.HidD_GetPreparsedData.restype = ctypes.c_ubyte
+hid.HidP_GetCaps.argtypes = [ctypes.c_void_p, ctypes.POINTER(HIDP_CAPS)]
+hid.HidD_FreePreparsedData.argtypes = [ctypes.c_void_p]
 kernel32.ReadFile.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
                               ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(OVERLAPPED)]
 kernel32.WriteFile.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
@@ -99,14 +118,17 @@ def hexline(b, n=None):
 def find_device(vid=0x0925, pid=0x0283):
     guid = GUID(); hid.HidD_GetHidGuid(ctypes.byref(guid))
     hdev = setup.SetupDiGetClassDevsW(ctypes.byref(guid), None, None, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE)
-    if hdev == INVALID_HANDLE_VALUE: return None
+    if hdev == INVALID_HANDLE_VALUE: raise ctypes.WinError(ctypes.get_last_error())
     did = SP_DEVICE_INTERFACE_DATA(); did.cbSize = ctypes.sizeof(did)
     i = 0; paths = []
     while setup.SetupDiEnumDeviceInterfaces(hdev, None, ctypes.byref(guid), i, ctypes.byref(did)):
         needed = wintypes.DWORD()
         setup.SetupDiGetDeviceInterfaceDetailW(hdev, ctypes.byref(did), None, 0, ctypes.byref(needed), None)
+        if needed.value < 6:
+            i += 1
+            continue
         buf = ctypes.create_string_buffer(needed.value); detail = ctypes.cast(buf, ctypes.c_void_p)
-        ctypes.cast(detail, ctypes.POINTER(wintypes.DWORD))[0] = 8
+        ctypes.cast(detail, ctypes.POINTER(wintypes.DWORD))[0] = 8 if ctypes.sizeof(ctypes.c_void_p) == 8 else 6
         if setup.SetupDiGetDeviceInterfaceDetailW(hdev, ctypes.byref(did), detail, needed.value, None, None):
             path = ctypes.cast(detail.value + 4, ctypes.c_wchar_p).value or ""
             h = kernel32.CreateFileW(path, 0, 0x1|0x2, None, 3, 0, None)
@@ -127,7 +149,7 @@ class Ice6:
                                       FILE_SHARE_READ|FILE_SHARE_WRITE, None,
                                       OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None)
         if self.h == INVALID_HANDLE_VALUE:
-            raise RuntimeError('CreateFile failed: %d' % ctypes.get_last_error())
+            raise ctypes.WinError(ctypes.get_last_error())
         pre = ctypes.c_void_p()
         if hid.HidD_GetPreparsedData(self.h, ctypes.byref(pre)):
             caps = HIDP_CAPS(); hid.HidP_GetCaps(pre, ctypes.byref(caps))

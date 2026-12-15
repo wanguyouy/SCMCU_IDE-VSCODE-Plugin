@@ -1,13 +1,14 @@
 // extension.ts — VS Code 扩展入口：注册 SCMCU 命令
+import { selected_file as findScwFile, project_config, project_root, init_projects, source_only, project_operation, project_scx_files as findScxFiles } from './projects';
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { buildProject } from './build';
 import { findCompilerDir } from './compiler';
-import { findScwFile, parseScw, writeScwDevice, listChips, loadChipParams, writeScwConfig, normalizeConfigWordsCore } from './chip';
-import { showHardwareOptions } from './webview/hardwareOptions';
-import { showSourceManager } from './webview/sourceManager';
-import { findScxFiles, patchScxConfigWords } from './scx';
+import { parseScw, writeScwDevice, listChips, loadChipParams, writeScwConfig, normalizeConfigWordsCore } from './chip';
+import { showHardwareOptions, close_hardware } from './webview/hardwareOptions';
+import { showSourceManager, close_sources } from './webview/sourceManager';
+import { patchScxConfigWords } from './scx';
 import { detectProgrammers } from './programmer';
 import { flashScx } from './flash';
 import { spawn } from 'child_process';
@@ -72,13 +73,25 @@ async function ensureFlashHelper(context: vscode.ExtensionContext): Promise<void
 let scmcuLoaded = false;
 // 全局输出通道，供编译等命令处理器使用（在 startScmcu 中初始化）
 let channel!: vscode.OutputChannel;
+/** @brief 工程切换时刷新状态栏。 */
+let s_refresh_status: (() => void) | undefined;
+/** @brief 启用工程状态栏及纯源码目录选择。 */
+let s_enable_projects: (() => void) | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
     // 始终注册「启动」命令：即使本次因无 .scw 且用户选择不加载，也可稍后手动启用
     context.subscriptions.push(vscode.commands.registerCommand('scmcu.startup', () => startScmcu(context)));
 
-    const root = getWorkspaceRoot();
-    if (root && !findScwFile(root)) {
+    let ready = false;
+    s_enable_projects = await init_projects(context, () => {
+        close_hardware();
+        close_sources();
+        if (ready && !scmcuLoaded && project_root() && !source_only()) startScmcu(context);
+        s_refresh_status?.();
+    });
+    ready = true;
+    if (scmcuLoaded) return;
+    if (source_only()) {
         // 找不到 .scw：按 scmcu.noScwBehavior 决定（skip=不加载 / load=直接加载 / prompt=弹窗）
         const ok = await promptNoScw();
         if (!ok) {
@@ -95,6 +108,7 @@ function startScmcu(context: vscode.ExtensionContext): void {
         return;
     }
     scmcuLoaded = true;
+    s_enable_projects?.();
     channel = vscode.window.createOutputChannel('SCMCU');
     context.subscriptions.push(channel);
 
@@ -102,16 +116,16 @@ function startScmcu(context: vscode.ExtensionContext): void {
     void ensureFlashHelper(context);
 
     // ---- 编译 ----
-    context.subscriptions.push(vscode.commands.registerCommand('scmcu.build', async () => {
+    context.subscriptions.push(vscode.commands.registerCommand('scmcu.build', project_operation(async () => {
         const root = workspaceRoot();
         if (!root) return;
         channel.clear();
         channel.show(true);
         await buildProject(root, channel);
-    }));
+    })));
 
     // ---- 一键编译下载：编译成功后调用烧录通道（Writer 烧录器 或 CMS-ICE6 仿真器）----
-    context.subscriptions.push(vscode.commands.registerCommand('scmcu.buildAndFlash', async () => {
+    context.subscriptions.push(vscode.commands.registerCommand('scmcu.buildAndFlash', project_operation(async () => {
         const root = workspaceRoot();
         if (!root) return;
         channel.clear();
@@ -119,16 +133,16 @@ function startScmcu(context: vscode.ExtensionContext): void {
         const built = await buildProject(root, channel);
         if (!built) return;
         await flashBuildArtifacts(context, root);
-    }));
+    })));
 
     // ---- 只下载：跳过编译，直接烧写 build 目录中上一次的固件 ----
-    context.subscriptions.push(vscode.commands.registerCommand('scmcu.flash', async () => {
+    context.subscriptions.push(vscode.commands.registerCommand('scmcu.flash', project_operation(async () => {
         const root = workspaceRoot();
         if (!root) return;
         channel.clear();
         channel.show(true);
         await flashBuildArtifacts(context, root);
-    }));
+    })));
 
     // ---- 硬件选项 ----
     context.subscriptions.push(vscode.commands.registerCommand('scmcu.hardwareOptions', () => {
@@ -158,7 +172,7 @@ function startScmcu(context: vscode.ExtensionContext): void {
             chips.map(c => ({ label: c, description: c === current ? vscode.l10n.t('Current') : undefined })),
             { placeHolder: vscode.l10n.t('Current chip: {0}. Select a new chip.', current) },
         );
-        if (!pick) return;
+        if (!pick || getWorkspaceRoot() !== root || findScwFile(root) !== scw) return;
         writeScwDevice(scw, pick.label);
         updateStatusBar(chipStatus, cfgStatus, buildStatus, srcStatus);
         vscode.window.showInformationMessage(vscode.l10n.t(
@@ -286,7 +300,7 @@ function startScmcu(context: vscode.ExtensionContext): void {
     startProgrammerWatcher(context, progStatus);
 
     updateStatusBar(chipStatus, cfgStatus, buildStatus, srcStatus);
-    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => updateStatusBar(chipStatus, cfgStatus, buildStatus, srcStatus)));
+    s_refresh_status = () => updateStatusBar(chipStatus, cfgStatus, buildStatus, srcStatus);
 
     // 无 .scw（脱离 IDE 工程）时，加载后自动执行一次配置字规范化（幂等，详见 autoNormalizeConfigWords）
     void autoNormalizeConfigWords(context);
@@ -369,7 +383,7 @@ function updateStatusBar(chipStatus: vscode.StatusBarItem, cfgStatus: vscode.Sta
 async function normalizeConfigWords(): Promise<void> {
     const root = getWorkspaceRoot();
     if (!root) { vscode.window.showWarningMessage(vscode.l10n.t('Please open a project folder.')); return; }
-    const cfg = vscode.workspace.getConfiguration('scmcu');
+    const cfg = project_config();
     const scw = findScwFile(root);
     let device = '';
     let mode: 'scw' | 'scwless';
@@ -554,7 +568,7 @@ async function refreshProgrammerStatus(item: vscode.StatusBarItem, verbose: bool
                 : (d.mode === 'bootloader' ? `${localizedProgrammerName(d.name)} (${vscode.l10n.t('Boot')})` : localizedProgrammerName(d.name))).join(', ');
             tip = devs.map(d => d.kind === 'ice'
                 ? vscode.l10n.t(
-                    'Detected CMS-ICE6 simulator: {0}\nUSB VID 0x{1} / PID 0x{2}\nClose SCMCU IDE before programming because it can take control of the device.',
+                    'Detected HID simulator: {0}\nUSB VID 0x{1} / PID 0x{2}\nClose SCMCU IDE before programming because it can take control of the device.',
                     localizedProgrammerName(d.name), d.vidHex, d.pidHex
                 )
                 : vscode.l10n.t(
@@ -593,7 +607,7 @@ function localizedProgrammerName(name: string): string {
 }
 
 function getWorkspaceRoot(): string | undefined {
-    return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    return project_root();
 }
 
 // ---- 烧写 build 目录中已有的固件 ----
@@ -602,7 +616,7 @@ function getWorkspaceRoot(): string | undefined {
 //   Writer 烧录器（VID 0x1209）→ Writer.Core.dll 烧录 .scx
 //   CMS-ICE6 仿真器（VID 0x0925）→ 内置 ice6_flash.py 复刻 IDE HID 会话烧 .hex
 async function flashBuildArtifacts(context: vscode.ExtensionContext, root: string): Promise<void> {
-    const cfg = vscode.workspace.getConfiguration('scmcu');
+    const cfg = project_config();
     const buildDir = cfg.get<string>('buildDir', 'build');
     const outName = cfg.get<string>('outputName', 'SCMCU_Project');
     const scxPath = path.join(root, buildDir, outName + '.scx');

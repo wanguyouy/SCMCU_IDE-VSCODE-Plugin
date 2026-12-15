@@ -3,11 +3,12 @@
 //   scw 模式 → 读 / 写 .scw 的 SourceFile= 行
 //   scw-less 模式 → 读 / 写 scmcu.sourceFiles 设置（空列表 = 自动扫描）
 // 顺序即编译顺序（XC8 psect 依赖），因此提供上移/下移。
+import { selected_file as findScwFile, project_config } from '../projects';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
-    findScwFile, parseScw,
+    parseScw,
     setScwSourceFiles, listCandidateSources,
 } from '../chip';
 import { resolveSource } from '../build';
@@ -23,10 +24,15 @@ interface PanelData {
 
 let panelRef: vscode.WebviewPanel | undefined;
 
+/** @brief 切换工程时关闭旧面板。 */
+export function close_sources(): void {
+    panelRef?.dispose();
+}
+
 export function showSourceManager(context: vscode.ExtensionContext, workspaceRoot: string, channel: vscode.OutputChannel): void {
     // scw / scw-less 都支持；不再强制要求 .scw
     const load = (): PanelData | null => {
-        const cfg = vscode.workspace.getConfiguration('scmcu');
+        const cfg = project_config();
         const sourceDirsCfg = cfg.get<string[]>('sourceDirs', ['src']);
         const scw = findScwFile(workspaceRoot);
         if (scw) {
@@ -57,6 +63,7 @@ export function showSourceManager(context: vscode.ExtensionContext, workspaceRoo
 
     // 把当前文件列表写回存储（按 mode 选择 .scw 或 scmcu.sourceFiles）
     const persist = async (files: string[]): Promise<void> => {
+        if (panelRef !== panel) return;
         const cfg = vscode.workspace.getConfiguration('scmcu');
         const scw = findScwFile(workspaceRoot);
         if (scw) {
@@ -71,13 +78,14 @@ export function showSourceManager(context: vscode.ExtensionContext, workspaceRoo
 
     const render = (): void => {
         const d = load();
-        if (d && panelRef) panelRef.webview.html = renderHtml(d);
+        if (d && panelRef === panel) panel.webview.html = renderHtml(d);
     };
 
     // 已有窗口 → 聚焦 + 刷新
     if (panelRef) {
         panelRef.reveal();
-        render();
+        const current = load();
+        if (current) panelRef.webview.html = renderHtml(current);
         return;
     }
 
@@ -104,6 +112,7 @@ export function showSourceManager(context: vscode.ExtensionContext, workspaceRoo
     render();
 
     panel.webview.onDidReceiveMessage(async (msg: any) => {
+        if (panelRef !== panel) return;
         const d = load();
         if (!d) return;
         try {
@@ -129,6 +138,7 @@ export function showSourceManager(context: vscode.ExtensionContext, workspaceRoo
                 } else {
                     toAdd = [pick.value];
                 }
+                if (panelRef !== panel) return;
                 // 追加到末尾
                 const newList = d.files.map(f => f.name).concat(toAdd.filter(n => !d.files.some(f => f.name === n)));
                 await persist(newList);

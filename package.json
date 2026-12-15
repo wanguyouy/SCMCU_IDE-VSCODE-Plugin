@@ -2,7 +2,7 @@
   "name": "scmcu-vscode",
   "displayName": "%extension.displayName%",
   "description": "%extension.description%",
-  "version": "0.9.12",
+  "version": "0.9.13",
   "publisher": "local",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -26,7 +26,7 @@
     "scx"
   ],
   "activationEvents": [
-    "workspaceContains:**/*.scw",
+    "workspaceContains:**/*.[sS][cC][wW]",
     "workspaceContains:**/*.{c,asm,s}",
     "onCommand:scmcu.build",
     "onCommand:scmcu.buildAndFlash",
@@ -41,7 +41,29 @@
   ],
   "main": "./out/extension.js",
   "contributes": {
+    "jsonValidation": [
+      {
+        "fileMatch": "**/.scmcu/*.json",
+        "url": "./project.schema.json"
+      }
+    ],
     "commands": [
+      {
+        "command": "scmcu.selectProject",
+        "title": "%command.selectProject.title%"
+      },
+      {
+        "command": "scmcu.refreshProjects",
+        "title": "%command.refreshProjects.title%"
+      },
+      {
+        "command": "scmcu.openProjectConfig",
+        "title": "%command.openProjectConfig.title%"
+      },
+      {
+        "command": "scmcu.setProject",
+        "title": "%command.setProject.title%"
+      },
       {
         "command": "scmcu.build",
         "title": "%command.build.title%",
@@ -99,32 +121,29 @@
     "menus": {
       "explorer/context": [
         {
+          "command": "scmcu.setProject",
+          "when": "resourceFilename =~ /\\.scw$/i",
+          "group": "SCMCU@0"
+        },
+        {
           "command": "scmcu.build",
-          "when": "resourceFilename =~ /\\.scw$/ || workspaceContains:**/*.scw",
+          "when": "resourcePath in scmcu.activeFiles",
           "group": "SCMCU@1"
         },
         {
           "command": "scmcu.hardwareOptions",
-          "when": "resourceFilename =~ /\\.scw$/",
+          "when": "resourcePath in scmcu.activeFiles",
           "group": "SCMCU@2"
         }
       ],
       "commandPalette": [
+        { "command": "scmcu.setProject", "when": "false" },
         {
           "command": "scmcu.build"
         },
-        {
-          "command": "scmcu.hardwareOptions",
-          "when": "workspaceContains:**/*.scw"
-        },
-        {
-          "command": "scmcu.selectChip",
-          "when": "workspaceContains:**/*.scw"
-        },
-        {
-          "command": "scmcu.manageSources",
-          "when": "workspaceContains:**/*.scw"
-        },
+        { "command": "scmcu.hardwareOptions" },
+        { "command": "scmcu.selectChip", "when": "scmcu.hasProject" },
+        { "command": "scmcu.manageSources" },
         {
           "command": "scmcu.setDevice"
         },
@@ -148,6 +167,12 @@
     "configuration": {
       "title": "%configuration.title%",
       "properties": {
+        "scmcu.projectSearchExclude": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["**/.git/**", "**/.svn/**", "**/node_modules/**", "**/.scmcu/**"],
+          "description": "%configuration.projectSearchExclude.description%"
+        },
         "scmcu.compilerPath": {
           "type": "string",
           "default": "",

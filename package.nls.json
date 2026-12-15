@@ -1,5 +1,10 @@
 
 {
+    "command.selectProject.title": "SCMCU: Select Project",
+    "command.refreshProjects.title": "SCMCU: Refresh Projects",
+    "command.openProjectConfig.title": "SCMCU: Open Current Project Configuration",
+    "command.setProject.title": "SCMCU: Set as Current Project",
+    "configuration.projectSearchExclude.description": "Glob patterns excluded from recursive project discovery.",
     "extension.displayName": "SCMCU IDE (SC8 Series)",
     "extension.description": "Compile SC8F/SC8P series MCU projects in VS Code, configure hardware options, and generate .scx programming files using the SCMCU_IDE toolchain.",
 

@@ -1,10 +1,11 @@
 // build.ts — 编译编排：读 .scw → 调 picc（IDE 完整参数）→ 生成 .scx + 错误诊断
 // build.ts — Build orchestration: Read .scw → Invoke picc (with full IDE parameters) → Generate .scx + provide error diagnostics
+import { selected_file as findScwFile, project_config } from './projects';
 import * as fs from 'fs';
 import * as path from 'path';
 import { spawn } from 'child_process';
 import * as vscode from 'vscode';
-import { findScwFile, parseScw, loadChipParams, listCandidateSources, ScwInfo } from './chip';
+import { parseScw, loadChipParams, listCandidateSources, ScwInfo } from './chip';
 import { findCompilerDir } from './compiler';
 import { hexToScx, calcCfgChecks } from './scx';
 
@@ -14,7 +15,7 @@ const diagCollection = vscode.languages.createDiagnosticCollection('scmcu');
 
 export async function buildProject(workspaceRoot: string, channel: vscode.OutputChannel): Promise<boolean> {
     diagCollection.clear();
-    const cfg = vscode.workspace.getConfiguration('scmcu');
+    const cfg = project_config();
     const scw = findScwFile(workspaceRoot);
     let info: ScwInfo;
     if (scw) {

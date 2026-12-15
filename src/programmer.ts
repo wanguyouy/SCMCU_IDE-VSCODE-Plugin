@@ -101,6 +101,23 @@ export function parseDeviceIds(text: string): string[] {
     return parseDevicePairs(text).map((d) => d.pidHex);
 }
 
+/** @brief 读取 USB 父设备的总线描述，区分共用 0925:0283 的仿真器。 */
+async function ice_product_name(timeout_ms: number): Promise<string> {
+    const query = String.raw`Get-PnpDevice -PresentOnly -Class HIDClass -ErrorAction Stop |
+        Where-Object { $_.InstanceId -like 'USB\VID_0925&PID_0283*' } |
+        ForEach-Object { (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_BusReportedDeviceDesc -ErrorAction Stop).Data }`;
+    try {
+        const description = await execText('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], timeout_ms);
+        const ice8 = /\bICE[ -]?8\s*PRO\b/i.test(description);
+        const ice6 = /\bICE[ -]?6\b/i.test(description);
+        if (ice8 && !ice6) return 'CMS-ICE8 PRO';
+        if (ice6 && !ice8) return 'CMS-ICE6';
+    } catch {
+        /** 保留已检测到的 HID 接口，避免描述符查询失败时误报具体型号。 */
+    }
+    return 'CMS-ICE (HID)';
+}
+
 // 检测当前连接的 SCMCU 编程器（仅 Windows；非 Windows 恒返回空数组）
 export async function detectProgrammers(timeoutMs = 4000): Promise<ProgrammerDevice[]> {
     if (process.platform !== 'win32') return [];
@@ -112,7 +129,10 @@ export async function detectProgrammers(timeoutMs = 4000): Promise<ProgrammerDev
         const ps = "Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | ForEach-Object { $m=[regex]::Match($_.InstanceId,'VID_(1209|0925)&PID_([0-9A-Fa-f]{4})'); if($m.Success){ 'VID_' + $m.Groups[1].Value + '&PID_' + $m.Groups[2].Value.ToUpper() } } | Sort-Object -Unique";
         raw = await execText('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], timeoutMs);
     }
-    return parseDevicePairs(raw).map((d) => classifyDevice(d.vidHex, d.pidHex));
+    const devices = parseDevicePairs(raw).map((d) => classifyDevice(d.vidHex, d.pidHex));
+    const ice = devices.find(d => d.vidHex === '0925' && d.pidHex === '0283');
+    if (ice) ice.name = await ice_product_name(timeoutMs);
+    return devices;
 }
 
 // 中文 Windows 下 pnputil / PowerShell 以 GBK 输出设备名，按 GBK 解码避免乱码。

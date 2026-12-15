@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SCMCU 工程配置 / Project settings",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "buildDir": {
+      "type": "string",
+      "pattern": "^(?![\\\\/])(?!.*:)(?!(?:.*[\\\\/])?\\.\\.(?:[\\\\/]|$))(?=.*\\S).+$",
+      "default": "build",
+      "description": "相对工程根目录的输出目录。省略时继承工作区配置，同目录多工程自动追加工程名。 / Relative output directory; omit for automatic isolation."
+    },
+    "outputName": {
+      "type": "string",
+      "pattern": "^(?!\\.{1,2}$)(?=.*\\S)[^\\\\/:]+$",
+      "default": "SCMCU_Project",
+      "description": "输出文件名（不含扩展名） / Output base name."
+    },
+    "sourceDirs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": ["src"],
+      "description": "源文件搜索目录，按顺序查找。 / Ordered source search directories."
+    },
+    "includeDirs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": ["inc"],
+      "description": "头文件搜索目录，相对工程根目录。 / Include directories relative to the project root."
+    }
+  }
+}

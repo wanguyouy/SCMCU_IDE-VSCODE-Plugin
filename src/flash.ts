@@ -165,7 +165,9 @@ export async function flashIce6(
                 const msg = errText.trim();
                 resolve({
                     ok: false,
-                    message: msg || vscode.l10n.t('CMS-ICE6 programming script exited unexpectedly (code {0}).', String(code)),
+                    message: code === 4
+                        ? vscode.l10n.t('Unable to connect to the HID simulator (0925:0283). Close SCMCU IDE, reconnect the USB device and retry. Details: {0}', msg)
+                        : msg || vscode.l10n.t('HID programming script exited unexpectedly (code {0}).', String(code)),
                 });
             }
         });

@@ -1,16 +1,22 @@
 // webview/hardwareOptions.ts — 芯片设置面板（读 cfg 模板 → 交互选择 → 写回 .scw 或 scmcu.configWords）
 // 单例：整个扩展只允许一个芯片设置窗口，重复打开时聚焦并刷新内容
+import { selected_file as findScwFile, project_config, project_scx_files as findScxFiles } from '../projects';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
-    findScwFile, parseScw, parseCfgTemplate, computeConfigWordsFromBase,
+    parseScw, parseCfgTemplate, computeConfigWordsFromBase,
     detectCurrentSelections, writeScwConfig, loadChipParams, CfgTemplate, ScwInfo,
 } from '../chip';
 import { findCompilerDir } from '../compiler';
-import { findScxFiles, patchScxConfigWords } from '../scx';
+import { patchScxConfigWords } from '../scx';
 
 let panelRef: vscode.WebviewPanel | undefined;
+
+/** @brief 切换工程时关闭旧面板。 */
+export function close_hardware(): void {
+    panelRef?.dispose();
+}
 
 export function showHardwareOptions(context: vscode.ExtensionContext, workspaceRoot: string, channel: vscode.OutputChannel): void {
     // 读取当前工程数据（.scw / 配置模板 / 当前配置字）—— scw 与 scw-less 两种模式都支持
@@ -46,9 +52,9 @@ export function showHardwareOptions(context: vscode.ExtensionContext, workspaceR
     const persist = async (w: number[], logLabel: string): Promise<string[]> => {
         const synced: string[] = [];
         if (data.mode === 'scw') {
+            const buildDir = project_config().get<string>('buildDir', 'build');
             writeScwConfig(data.scw!, w);
             // 一并写入已有烧录文件(.scx)的配置字区，程序区不动
-            const buildDir = vscode.workspace.getConfiguration('scmcu').get<string>('buildDir', 'build');
             for (const scxPath of findScxFiles(workspaceRoot, buildDir)) {
                 if (patchScxConfigWords(scxPath, data.device, w)) synced.push(path.basename(scxPath));
             }
@@ -75,6 +81,7 @@ export function showHardwareOptions(context: vscode.ExtensionContext, workspaceR
     };
 
     panel.webview.onDidReceiveMessage(async (msg: any) => {
+        if (panelRef !== panel) return;
         if (msg.type === 'preview' || msg.type === 'save') {
             // 以当前 words 为基底计算，保留模板外的隐藏位
             const w = computeConfigWordsFromBase(data.tpl, msg.selections, data.words, data.hexmcu);
@@ -128,20 +135,7 @@ export function showHardwareOptions(context: vscode.ExtensionContext, workspaceR
                 }
                 const w = computeConfigWordsFromBase(data.tpl, defaults, data.words, data.hexmcu);
                 await persist(w, vscode.l10n.t(' (defaults restored)'));
-                // scw 模式下也同步 patch scx
-                if (data.mode === 'scw') {
-                    const buildDir = vscode.workspace.getConfiguration('scmcu').get<string>('buildDir', 'build');
-                    const patched: string[] = [];
-                    for (const scxPath of findScxFiles(workspaceRoot, buildDir)) {
-                        if (patchScxConfigWords(scxPath, data.device, w)) patched.push(path.basename(scxPath));
-                    }
-                    if (patched.length > 0) {
-                        channel.appendLine(vscode.l10n.t(
-                            '[SCMCU] Configuration words synchronized to programming files: {0}',
-                            patched.join(', ')
-                        ));
-                    }
-                }
+                if (panelRef !== panel) return;
                 // 重新加载数据并刷新面板
                 const fresh = loadPanelData(workspaceRoot);
                 if (fresh && panelRef === panel) {

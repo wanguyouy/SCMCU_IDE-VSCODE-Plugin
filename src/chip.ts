@@ -11,14 +11,6 @@ export interface ScwInfo {
     warningValue: string;
 }
 
-export function findScwFile(dir: string): string | null {
-    if (!fs.existsSync(dir)) return null;
-    for (const e of fs.readdirSync(dir)) {
-        if (e.toLowerCase().endsWith('.scw')) return path.join(dir, e);
-    }
-    return null;
-}
-
 export function parseScw(scwPath: string): ScwInfo {
     const info: ScwInfo = { device: '', sourceFiles: [], headFiles: [], configWords: [], optValue: '', warningValue: '' };
     const text = fs.readFileSync(scwPath, 'utf-8');

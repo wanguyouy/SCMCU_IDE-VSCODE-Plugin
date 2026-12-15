@@ -817,7 +817,11 @@ def main():
                 if trace:
                     print('!! 硬件选项解码失败: %s' % e, flush=True)
 
-    ice = core.Ice6(timeout_ms=700)
+    try:
+        ice = core.Ice6(timeout_ms=700)
+    except (OSError, RuntimeError) as error:
+        print(str(error), file=sys.stderr, flush=True)
+        return 4
     try:
         if not prepare(ice, do_wake=do_wake, verbose=not quiet, trace=trace):
             return 3

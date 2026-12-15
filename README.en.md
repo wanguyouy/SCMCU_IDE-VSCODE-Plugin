@@ -3,7 +3,7 @@
 **English** | [简体中文](README.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.9.12-orange.svg)](https://github.com/wanguyouy/SCMCU_IDE-VSCODE-Plugin/releases)
+[![Version](https://img.shields.io/badge/version-0.9.13-orange.svg)](https://github.com/wanguyouy/SCMCU_IDE-VSCODE-Plugin/releases)
 
 **Repository (Gitee mirror is faster inside mainland China):**
 
@@ -45,7 +45,7 @@ end-to-end on real hardware, covering the SCMCU Writer programmer and the CMS-IC
 
 ## Getting Started
 
-1. Open a folder containing a `.scw` project file in VS Code
+1. Open a project folder or its parent in VS Code. If prompted, choose the `.scw` to use.
 2. On first use run `SCMCU: Detect Compiler Automatically` (or `Configure Compiler Directory`)
 3. Run `SCMCU: Build (Generate .hex + .scx)` — output lands in `build/`:
    - `<name>.hex`: Intel HEX program file
@@ -53,6 +53,25 @@ end-to-end on real hardware, covering the SCMCU Writer programmer and the CMS-IC
 4. Change hardware options (LVR, WDT, ...) → `SCMCU: Hardware Options` → select → save
 5. Switch chip → click the chip name in the status bar → select
 6. Manage sources → click "Sources" in the status bar, or run `SCMCU: Source File Manager` → add / remove / move up and down (order is compile order; do not shuffle it)
+
+## Multi-project workspaces
+
+The extension searches all workspace folders recursively for `.scw` files, including uppercase extensions. A single project is selected automatically. With multiple projects, the picker shows paths and remembers the last selection. Click the project name on the left of the status bar, run **SCMCU: Select Project**, or right-click a file and choose **Set as Current Project**. Opening a source file leaves the selection unchanged.
+
+- Creation, deletion and renames trigger a rescan. Use **SCMCU: Refresh Projects** to rescan manually. `scmcu.projectSearchExclude` skips `.git`, `.svn`, `node_modules` and `.scmcu` by default.
+- Selection is locked during builds and flashing. Switching closes the old chip and source panels. If the project disappears, select another one. With no projects, the existing source-only mode lets you choose a workspace folder.
+- Relative paths start at the selected file's directory. The `.scw` owns the device, configuration words and source order. Toolchain and programmer settings are shared.
+- Run **SCMCU: Open Current Project Configuration** and save as `.scmcu/<name>.json` beside the project, e.g. `.scmcu/app.json` for `app.scw`. JSON completion and type hints are provided. Omitted fields inherit VS Code settings.
+
+```json
+{
+  "sourceDirs": ["src", "drivers"],
+  "includeDirs": ["inc", "drivers/include"],
+  "outputName": "app"
+}
+```
+
+The default output is `build/`. Projects sharing a directory get separate subdirectories such as `build/app/`. An explicit relative `buildDir` in the project JSON takes precedence; choose distinct output paths. Rebuild before flashing after changing the project count or output settings.
 
 ## Building Without a `.scw` File
 
@@ -426,6 +445,7 @@ Nothing breaks: command IDs are unique, handlers register once, and clicking eit
 
 | Version | Highlights |
 |---|---|
+| **v0.9.13** | Recursive `.scw` discovery + project switching and per-project settings; fixed 64-bit Windows HID enumeration and improved CMS-ICE8 PRO detection |
 | **v0.9.12** | English docs `README.en.md` (1:1 with the Chinese edition) + English TL;DR at the top of `README.md`; corrected the `flashCount` description |
 | **v0.9.11** | Chinese/English localization (`l10n`): command titles, setting descriptions, webviews and logs follow the VS Code display language |
 | **v0.9.10** | Bundled Python runtime (vsix ~7 MB), works right after install, no system Python needed |
@@ -444,6 +464,13 @@ Nothing breaks: command IDs are unique, handlers register once, and clicking eit
 | **v0.6.x** | Configurable source/include dirs, error navigation, CfgCRC/CfgSum alignment, 8-character chip name fix |
 | **v0.3.x** | Singleton hardware-options window, status bar chip switch and build button |
 | **v0.1.x** | Basic build + hardware options + automatic compiler detection |
+
+### v0.9.13 details
+
+- **Multi-project workspaces**: recursively discover `.scw` files across workspace folders, switch via the status bar or context menu, and remember the last selection.
+- Override settings in `.scmcu/<name>.json`. Projects sharing a folder get separate build directories by default.
+- Fixed HID enumeration handle truncation on 64-bit Windows that caused `HID device 0925:0283 not found`.
+- Use USB product descriptions to distinguish CMS-ICE6 and CMS-ICE8 PRO devices sharing `0925:0283`. ICE8 PRO detection was verified; flashing remains untested.
 
 ### v0.9.12 details
 

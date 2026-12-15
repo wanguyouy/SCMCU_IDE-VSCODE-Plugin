@@ -1,5 +1,10 @@
 
 {
+    "command.selectProject.title": "SCMCU: 切换工程",
+    "command.refreshProjects.title": "SCMCU: 刷新工程列表",
+    "command.openProjectConfig.title": "SCMCU: 打开当前工程配置",
+    "command.setProject.title": "SCMCU: 设为当前工程",
+    "configuration.projectSearchExclude.description": "递归搜索工程文件时排除的 glob 模式。",
     "extension.displayName": "SCMCU IDE (SC8 系列)",
     "extension.description": "在 VS Code 中编译 SC8F/SC8P 系列单片机工程、配置硬件选项、生成 .scx 烧录文件（基于 SCMCU_IDE 工具链）",
 
