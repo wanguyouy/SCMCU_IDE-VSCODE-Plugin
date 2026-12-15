@@ -18,7 +18,7 @@ export interface ProgrammerDevice {
     pidHex: string;                 // 4 位大写十六进制 PID，如 '0201'
     name: string;                   // 型号名，如 'WRITER8 LITE'
     mode: 'normal' | 'bootloader' | 'unknown';
-    kind: 'writer' | 'ice';         // Writer 烧录器 / ICE 仿真器（下载通道不同）
+    kind: 'writer' | 'ice' | 'unknown'; // Writer 烧录器 / ICE 仿真器 / 未识别设备（下载通道不同）
     vidHex: string;                 // 4 位大写十六进制 VID，如 '1209' / '0925'
 }
 
@@ -57,7 +57,7 @@ export function classifyPid(pidHex: string): ProgrammerDevice {
     const hit = PID_TABLE[p];
     return hit
         ? { pidHex: p, name: hit.name, mode: hit.mode, kind: hit.kind, vidHex: hit.vidHex }
-        : { pidHex: p, name: '未知编程器', mode: 'unknown', kind: 'writer', vidHex: '' };
+        : { pidHex: p, name: '未知编程器', mode: 'unknown', kind: 'unknown', vidHex: '' };
 }
 
 // 按 VID+PID 精确归类（新增，推荐路径）
@@ -67,7 +67,7 @@ export function classifyDevice(vidHex: string, pidHex: string): ProgrammerDevice
     const hit = DEVICE_TABLE[v + ':' + p] || PID_TABLE[p];
     return hit
         ? { pidHex: p, name: hit.name, mode: hit.mode, kind: hit.kind, vidHex: hit.vidHex }
-        : { pidHex: p, name: '未知编程器', mode: 'unknown', kind: 'writer', vidHex: v };
+        : { pidHex: p, name: '未知编程器', mode: 'unknown', kind: 'unknown', vidHex: v };
 }
 
 // 纯函数：从枚举输出文本提取去重 PID（pnputil / PowerShell 输出都适用，pnputil 常同时
@@ -112,7 +112,11 @@ export async function detectProgrammers(timeoutMs = 4000): Promise<ProgrammerDev
         const ps = "Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | ForEach-Object { $m=[regex]::Match($_.InstanceId,'VID_(1209|0925)&PID_([0-9A-Fa-f]{4})'); if($m.Success){ 'VID_' + $m.Groups[1].Value + '&PID_' + $m.Groups[2].Value.ToUpper() } } | Sort-Object -Unique";
         raw = await execText('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], timeoutMs);
     }
-    return parseDevicePairs(raw).map((d) => classifyDevice(d.vidHex, d.pidHex));
+    // 只返回设备表里精确命中的型号。未知 VID:PID（例如同为 VID 0925 的 Saleae 逻辑分析仪
+    // 0925:3881）在这里被丢弃，避免状态栏与烧录流程把它误当编程器。
+    return parseDevicePairs(raw)
+        .map((d) => classifyDevice(d.vidHex, d.pidHex))
+        .filter((d) => d.mode !== 'unknown');
 }
 
 // 中文 Windows 下 pnputil / PowerShell 以 GBK 输出设备名，按 GBK 解码避免乱码。

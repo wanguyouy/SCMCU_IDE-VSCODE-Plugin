@@ -8,7 +8,7 @@ import { findScwFile, parseScw, writeScwDevice, listChips, loadChipParams, write
 import { showHardwareOptions } from './webview/hardwareOptions';
 import { showSourceManager } from './webview/sourceManager';
 import { findScxFiles, patchScxConfigWords } from './scx';
-import { detectProgrammers } from './programmer';
+import { detectProgrammers, ProgrammerDevice } from './programmer';
 import { flashScx } from './flash';
 import { spawn } from 'child_process';
 
@@ -278,11 +278,12 @@ function startScmcu(context: vscode.ExtensionContext): void {
     srcStatus.command = 'scmcu.manageSources';
     context.subscriptions.push(srcStatus);
 
-    // ---- 编程器识别：底栏右侧显示当前连接的 SCMCU 编程器型号（点击立即刷新）----
+    // ---- 编程器选择：底栏右侧显示编程器型号；点击弹出选择器，选中即锁定用于下载 ----
     const progStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-    progStatus.command = 'scmcu.refreshProgrammer';
+    progStatus.command = 'scmcu.selectProgrammer';
     context.subscriptions.push(progStatus);
     context.subscriptions.push(vscode.commands.registerCommand('scmcu.refreshProgrammer', () => refreshProgrammerStatus(progStatus, true)));
+    context.subscriptions.push(vscode.commands.registerCommand('scmcu.selectProgrammer', () => selectProgrammer(progStatus)));
     startProgrammerWatcher(context, progStatus);
 
     updateStatusBar(chipStatus, cfgStatus, buildStatus, srcStatus);
@@ -515,7 +516,7 @@ function startProgrammerWatcher(context: vscode.ExtensionContext, item: vscode.S
         return;
     }
     item.text = vscode.l10n.t('$(circuit-board) Programmer: Detecting...');
-    item.tooltip = vscode.l10n.t('Detecting SCMCU programmer... (click to refresh)');
+    item.tooltip = vscode.l10n.t('Detecting SCMCU programmer... (click to select)');
     item.show();
     const sync = (focused: boolean): void => {
         if (focused) {
@@ -538,20 +539,29 @@ async function refreshProgrammerStatus(item: vscode.StatusBarItem, verbose: bool
     progBusy = true;
     try {
         const devs = await detectProgrammers();
+        const sel = (vscode.workspace.getConfiguration('scmcu').get<string>('selectedProgrammer', '') || '').trim().toUpperCase();
+        const locked = sel ? devs.find((d) => (d.vidHex + ':' + d.pidHex).toUpperCase() === sel) : undefined;
         const one = devs.map(d =>
             `${localizedProgrammerName(d.name)} (VID 0x${d.vidHex} / PID 0x${d.pidHex}${d.mode === 'bootloader' ? vscode.l10n.t(' (bootloader mode)') : ''})`
         ).join(', ');
         let text: string;
         let tip: string;
         if (devs.length === 0) {
-            text = vscode.l10n.t('$(circuit-board) Programmer: Not connected');
-            tip = vscode.l10n.t(
-                'No SCMCU programmer or CMS-ICE6 simulator was detected. Supported Writer programmers: WRITER8 LITE / WRITER V8 / WRITER V8 PRO / ICE8 PRO (VID 0x1209). Supported simulator: CMS-ICE6 (VID 0x0925). Click to refresh.'
-            );
+            text = sel
+                ? vscode.l10n.t('$(warning) Programmer: {0} (not connected)', sel)
+                : vscode.l10n.t('$(circuit-board) Programmer: Not connected');
+            tip = sel
+                ? vscode.l10n.t('Locked programmer {0} is not connected. Click the status bar to select again.', sel)
+                : vscode.l10n.t(
+                    'No SCMCU programmer or CMS-ICE6 simulator was detected. Supported Writer programmers: WRITER8 LITE / WRITER V8 / WRITER V8 PRO / ICE8 PRO (VID 0x1209). Supported simulator: CMS-ICE6 (VID 0x0925). Click to select.'
+                );
         } else {
-            text = '$(circuit-board) ' + devs.map(d => d.kind === 'ice'
+            const nameOf = (d: ProgrammerDevice): string => d.kind === 'ice'
                 ? `${localizedProgrammerName(d.name)} (${vscode.l10n.t('Simulator')})`
-                : (d.mode === 'bootloader' ? `${localizedProgrammerName(d.name)} (${vscode.l10n.t('Boot')})` : localizedProgrammerName(d.name))).join(', ');
+                : (d.mode === 'bootloader' ? `${localizedProgrammerName(d.name)} (${vscode.l10n.t('Boot')})` : localizedProgrammerName(d.name));
+            text = locked
+                ? '$(circuit-board) ' + nameOf(locked) + ' $(check)'
+                : '$(circuit-board) ' + devs.map(nameOf).join(', ');
             tip = devs.map(d => d.kind === 'ice'
                 ? vscode.l10n.t(
                     'Detected CMS-ICE6 simulator: {0}\nUSB VID 0x{1} / PID 0x{2}\nClose SCMCU IDE before programming because it can take control of the device.',
@@ -564,7 +574,7 @@ async function refreshProgrammerStatus(item: vscode.StatusBarItem, verbose: bool
                         ? `\n${vscode.l10n.t('The programmer is in bootloader mode. Use SCMCU Writer to upgrade its firmware.')}`
                         : ''
                 )
-            ).join('\n\n') + `\n${vscode.l10n.t('Click to refresh.')}`;
+            ).join('\n\n') + `\n${vscode.l10n.t('Click to change the programmer.')}`;
         }
         if (progLastText !== text) { // 内容变化才刷新状态栏，避免闪烁
             progLastText = text;
@@ -586,6 +596,50 @@ async function refreshProgrammerStatus(item: vscode.StatusBarItem, verbose: bool
     } finally {
         progBusy = false;
     }
+}
+
+// 用户在状态栏手动选择编程器：检测结果 → QuickPick → 锁定到 scmcu.selectedProgrammer。
+// 锁定后烧录只认这台设备；清除锁定则回到自动检测（检测层已过滤未知设备）。
+async function selectProgrammer(item: vscode.StatusBarItem): Promise<void> {
+    const cfg = vscode.workspace.getConfiguration('scmcu');
+    const current = (cfg.get<string>('selectedProgrammer', '') || '').trim().toUpperCase();
+    const devs = await detectProgrammers();
+    if (devs.length === 0) {
+        const again = await vscode.window.showWarningMessage(
+            vscode.l10n.t('No recognized programmer was detected. Connect a Writer programmer or CMS-ICE6 simulator, then try again.'),
+            vscode.l10n.t('Rescan')
+        );
+        if (again) await selectProgrammer(item);
+        return;
+    }
+    type Pick = vscode.QuickPickItem & { device?: ProgrammerDevice; clear?: boolean };
+    const items: Pick[] = devs.map((d) => ({
+        label: localizedProgrammerName(d.name)
+            + (d.mode === 'bootloader' ? ' (' + vscode.l10n.t('Boot') + ')' : ''),
+        description: 'VID 0x' + d.vidHex + ' / PID 0x' + d.pidHex
+            + '  -  ' + (d.kind === 'ice' ? vscode.l10n.t('Simulator') : vscode.l10n.t('Writer')),
+        detail: current === d.vidHex + ':' + d.pidHex ? vscode.l10n.t('Currently selected') : undefined,
+        device: d,
+    }));
+    items.push({
+        label: '$(x) ' + vscode.l10n.t('Clear selection (auto-detect)'),
+        description: current ? vscode.l10n.t('Currently locked: {0}', current) : undefined,
+        clear: true,
+    });
+    const pick = await vscode.window.showQuickPick(items, {
+        title: vscode.l10n.t('SCMCU programmer'),
+        placeHolder: vscode.l10n.t('Select the programmer to use for downloading'),
+    });
+    if (!pick) return;
+    if (pick.clear || !pick.device) {
+        await cfg.update('selectedProgrammer', '', vscode.ConfigurationTarget.Workspace);
+        vscode.window.showInformationMessage(vscode.l10n.t('Programmer selection cleared. The next download will auto-detect.'));
+    } else {
+        const key = pick.device.vidHex + ':' + pick.device.pidHex;
+        await cfg.update('selectedProgrammer', key, vscode.ConfigurationTarget.Workspace);
+        vscode.window.showInformationMessage(vscode.l10n.t('Programmer locked: {0}', key));
+    }
+    await refreshProgrammerStatus(item, false);
 }
 
 function localizedProgrammerName(name: string): string {
@@ -615,7 +669,8 @@ async function flashBuildArtifacts(context: vscode.ExtensionContext, root: strin
     const count = cfg.get<number>('flashCount', 0) || 0;
     const helper = context.asAbsolutePath(path.join('flash', 'ScmcuFlashHelper.exe'));
     const iceScript = context.asAbsolutePath(path.join('flash', 'ice6_flash.py'));
-    const r = await flashScx(scxPath, helper, channel, count, false, hexPath, iceScript);
+    const selected = (cfg.get<string>('selectedProgrammer', '') || '').trim();
+    const r = await flashScx(scxPath, helper, channel, count, false, hexPath, iceScript, selected);
     if (r.ok) {
         vscode.window.showInformationMessage(vscode.l10n.t('One-click programming completed: {0}', path.basename(scxPath)));
     } else {

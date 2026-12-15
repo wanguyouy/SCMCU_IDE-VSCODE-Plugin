@@ -15,6 +15,7 @@
     "command.setConfigWords.title": "SCMCU: Set Configuration Words (Without .scw)",
     "command.startup.title": "SCMCU: Startup",
     "command.fixConfigWords.title": "SCMCU: Normalize Configuration Words",
+    "command.selectProgrammer.title": "SCMCU: Select Programmer",
 
     "configuration.title": "SCMCU",
 
@@ -32,5 +33,6 @@
     "configuration.noScwBehavior.load": "Do not ask again. Load the extension directly (without .scw mode).",
     "configuration.noScwBehavior.skip": "Do not ask again and do not load the extension (treat as a non-SCMCU project).",
     "configuration.writerPath.description": "SCMCU Writer (programmer host software) installation directory, e.g. F:/Work/SCMCU_Writer_V9.01.16. When empty, automatically scan drive root directories for SCMCU_Writer* folders.",
-    "configuration.flashCount.description": "Maximum offline programming count (WriterCount; 0 = unlimited, default 0). A value of 0 allows unlimited programming. A positive integer limits how many times the programmer can flash this firmware (for production over-programming prevention). Note: this is not the number of chips to program; it is the maximum number of programming operations allowed for this firmware."
+    "configuration.flashCount.description": "Maximum offline programming count (WriterCount; 0 = unlimited, default 0). A value of 0 allows unlimited programming. A positive integer limits how many times the programmer can flash this firmware (for production over-programming prevention). Note: this is not the number of chips to program; it is the maximum number of programming operations allowed for this firmware.",
+    "configuration.selectedProgrammer.description": "Programmer locked for downloading, in VID:PID form (e.g. 1209:0201). Empty means auto-detect. Click the programmer item in the status bar to select."
 }

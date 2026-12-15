@@ -83,5 +83,25 @@ console.log('== parseDeviceIds：pnputil 混合输出 ==');
     check('小写十六进制 PID 归一大写 A1B2', eq(pids4, ['A1B2']), pids4);
 }
 
+console.log('== 未知设备（Saleae 逻辑分析仪 VID 0925/PID 3881）不得误认为编程器 ==');
+{
+    const saleae = pm.classifyDevice('0925', '3881');
+    check('VID_0925 PID_3881 -> 未知编程器 / kind=unknown',
+        saleae.name === '未知编程器' && saleae.kind === 'unknown' && saleae.mode === 'unknown', saleae);
+    const writer = pm.classifyDevice('1209', '0201');
+    check('真编程器 VID_1209 PID_0201 仍为 writer / normal',
+        writer.kind === 'writer' && writer.mode === 'normal', writer);
+    const bare = pm.classifyPid('3881');
+    check('裸 PID 3881 -> unknown 且 kind=unknown',
+        bare.mode === 'unknown' && bare.kind === 'unknown', bare);
+}
+
+console.log('== parseDevicePairs 保留原始 VID/PID，由归类/检测层统一过滤未知设备 ==');
+{
+    const pairs = pm.parseDevicePairs('USB\\VID_0925&PID_3881\\6&1  Saleae Logic');
+    check('解析保留 0925:3881（detectProgrammers 层再按 mode 过滤）',
+        pairs.some((d) => d.vidHex === '0925' && d.pidHex === '3881'), pairs);
+}
+
 console.log(`\n结果: ${pass} PASS / ${fail} FAIL`);
 if (fail > 0) process.exit(1);

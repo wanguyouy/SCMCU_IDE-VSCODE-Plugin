@@ -15,6 +15,7 @@
     "command.setConfigWords.title": "SCMCU: 设置配置字 (脱离 .scw)",
     "command.startup.title": "SCMCU: 启动",
     "command.fixConfigWords.title": "SCMCU: 规范化配置字",
+    "command.selectProgrammer.title": "SCMCU: 选择编程器",
 
     "configuration.title": "SCMCU",
 
@@ -32,5 +33,6 @@
     "configuration.noScwBehavior.load": "不再弹窗，直接加载插件（脱离 .scw 模式）",
     "configuration.noScwBehavior.skip": "不再弹窗，且不加载插件（视为非 SCMCU 工程）",
     "configuration.writerPath.description": "SCMCU Writer（编程器上位机）安装目录，如 F:/Work/SCMCU_Writer_V9.01.16。留空时自动扫描盘符根目录下 SCMCU_Writer* 目录。",
-    "configuration.flashCount.description": "脱机烧写次数上限（WriterCount，0=无限，默认0）。0 表示编程器可不限次数烧录；设为正整数则限制编程器对该固件的可烧录次数（量产防超烧用）。注意：此值不是“烧录片数”，而是“该固件最多能被烧多少次”。"
+    "configuration.flashCount.description": "脱机烧写次数上限（WriterCount，0=无限，默认0）。0 表示编程器可不限次数烧录；设为正整数则限制编程器对该固件的可烧录次数（量产防超烧用）。注意：此值不是“烧录片数”，而是“该固件最多能被烧多少次”。",
+    "configuration.selectedProgrammer.description": "下载时锁定的编程器，格式 VID:PID（如 1209:0201）。留空则自动检测。点击状态栏编程器项可手动选择。"
 }

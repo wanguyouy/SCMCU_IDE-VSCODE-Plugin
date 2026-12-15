@@ -37,7 +37,8 @@
     "onCommand:scmcu.detectCompiler",
     "onCommand:scmcu.manageSources",
     "onCommand:scmcu.setDevice",
-    "onCommand:scmcu.setConfigWords"
+    "onCommand:scmcu.setConfigWords",
+    "onCommand:scmcu.selectProgrammer"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -94,6 +95,11 @@
       {
         "command": "scmcu.fixConfigWords",
         "title": "%command.fixConfigWords.title%"
+      },
+      {
+        "command": "scmcu.selectProgrammer",
+        "title": "%command.selectProgrammer.title%",
+        "icon": "$(circuit-board)"
       }
     ],
     "menus": {
@@ -142,6 +148,9 @@
         },
         {
           "command": "scmcu.flash"
+        },
+        {
+          "command": "scmcu.selectProgrammer"
         }
       ]
     },
@@ -233,6 +242,11 @@
           "type": "number",
           "default": 0,
           "description": "%configuration.flashCount.description%"
+        },
+        "scmcu.selectedProgrammer": {
+          "type": "string",
+          "default": "",
+          "description": "%configuration.selectedProgrammer.description%"
         }
       }
     }

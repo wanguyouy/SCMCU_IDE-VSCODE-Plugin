@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { spawn } from 'child_process';
 import * as vscode from 'vscode';
-import { detectProgrammers } from './programmer';
+import { detectProgrammers, ProgrammerDevice } from './programmer';
 import { findCompilerDir } from './compiler';
 
 // 烧录助手(ScmcuFlashHelper.exe)是 .NET 程序，以 UTF-8 输出中文状态；
@@ -180,17 +180,37 @@ export async function flashScx(
     count: number,
     probe: boolean,
     hexPath?: string,       // CMS-ICE6 下载用的 Intel HEX（buildAndFlash 传入）
-    iceScript?: string      // flash/ice6_flash.py 绝对路径
+    iceScript?: string,     // flash/ice6_flash.py 绝对路径
+    selectedKey?: string    // 用户在状态栏锁定的 "VID:PID"；锁定后只认这一台，失联即报错
 ): Promise<FlashResult> {
     if (!fs.existsSync(scxPath) && !(hexPath && fs.existsSync(hexPath))) {
         return { ok: false, message: vscode.l10n.t('Firmware file not found: {0}', scxPath) };
     }
     const devs = await detectProgrammers();
-    const normal = devs.find((d) => d.kind === 'writer' && d.mode !== 'bootloader');
+    // 锁定模式：只用用户在状态栏选定的设备，绝不回退到 find() 盲选。
+    // 这样 Saleae 等落在白名单 VID 内的无关设备永远不会被误当编程器。
+    const key = (selectedKey || '').trim().toUpperCase();
+    let target: ProgrammerDevice | undefined;
+    if (key) {
+        target = devs.find((d) => (d.vidHex + ':' + d.pidHex).toUpperCase() === key);
+        if (!target) {
+            return {
+                ok: false,
+                message: vscode.l10n.t(
+                    'The selected programmer ({0}) is not connected or not recognized. Click the programmer item in the status bar to select again.',
+                    key
+                ),
+            };
+        }
+        channel.appendLine(vscode.l10n.t('[SCMCU] Using selected programmer: {0}', key));
+    }
+    const normal = target
+        ? (target.kind === 'writer' && target.mode === 'normal' ? target : undefined)
+        : devs.find((d) => d.kind === 'writer' && d.mode === 'normal');
     // CMS-ICE6（VID 0x0925）是 ICE 仿真器：走逐字节复刻 IDE 的私有下载脚本，
     // 不能套用 Writer.Core.dll 的 --pid 烧录流程，也**不依赖 SCMCU Writer 是否安装**。
     // 因此这一段必须在 findWriterDir / ScmcuFlashHelper 检查之前判断。
-    const ice = devs.find((d) => d.kind === 'ice');
+    const ice = target ? (target.kind === 'ice' ? target : undefined) : devs.find((d) => d.kind === 'ice');
     if (ice && !normal) {
         if (!hexPath || !iceScript) {
             return { ok: false, message: vscode.l10n.t('CMS-ICE6 programming requires a HEX firmware path and the programming script (internal extension error).') };
@@ -225,14 +245,14 @@ export async function flashScx(
         };
     }
 
-    const args = ['--writer', writer, '--scx', scxPath, '--pid', normal.pidHex];
+    const args = ['--writer', writer, '--scx', scxPath, '--vid', normal.vidHex, '--pid', normal.pidHex];
     // count=0 表示无限(不传 --count，助手默认无限)；>0 才作为烧写次数上限传入
     if (count > 0) args.push('--count', String(count));
     if (probe) args.push('--probe');
 
     channel.appendLine(vscode.l10n.t(
-        '[SCMCU] Flash helper: {0}  Programmer: {1} (PID 0x{2})',
-        path.basename(helperExe), normal.name, normal.pidHex
+        '[SCMCU] Flash helper: {0}  Programmer: {1} (VID 0x{2} / PID 0x{3})',
+        path.basename(helperExe), normal.name, normal.vidHex, normal.pidHex
     ));
     channel.appendLine(vscode.l10n.t('[SCMCU] Firmware: {0}  Writer: {1}', scxPath, writer));
     channel.appendLine(vscode.l10n.t(probe ? '[SCMCU] -- Probe mode (no programming) --' : '[SCMCU] -- Starting programming --'));
